@@ -1,0 +1,136 @@
+name: Build KasirKu Cafe POS, Kasir & Web Server APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'www_owner/**'
+      - 'www_customer/**'
+      - 'native-server-template/**'
+      - 'capacitor.owner.config.json'
+      - 'package.json'
+      - 'scripts/generate-icons.py'
+      - '.github/workflows/build-owner-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-owner-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: |
+          npm install
+          python3 -m pip install Pillow
+
+      - name: Prepare Android project with Local Web Server (NanoHTTPD)
+        run: |
+          cp capacitor.owner.config.json capacitor.config.json
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+          # 1. Inject NanoHTTPD dependency into app/build.gradle
+          python3 - <<'PYDEPS'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle")
+          text = gradle.read_text()
+          for dependency in [
+              'implementation "org.nanohttpd:nanohttpd:2.3.1"',
+              'implementation "com.google.zxing:core:3.5.3"'
+          ]:
+              if dependency not in text:
+                  text = text.replace("dependencies {", "dependencies {\n    " + dependency, 1)
+          gradle.write_text(text)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if "android:usesCleartextTraffic" not in text:
+              text = text.replace("<application ", '<application android:usesCleartextTraffic="true" ', 1)
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.ACCESS_WIFI_STATE",
+          ]
+          for permission in permissions:
+              if permission not in text:
+                  text = text.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
+          manifest.write_text(text)
+          PYDEPS
+
+          # 2. Android cleartext and LAN permissions are configured above.
+
+          # 3. Copy customer web assets into Android assets/customer_web
+          mkdir -p android/app/src/main/assets/customer_web
+          cp -r www_customer/* android/app/src/main/assets/customer_web/
+
+          # 4. Copy Java NanoHTTPD Server & MainActivity
+          PKG_DIR="android/app/src/main/java/com/kasirku/cafe/admin"
+          mkdir -p "$PKG_DIR"
+          cp native-server-template/CafeLocalServer.java "$PKG_DIR/"
+          cp native-server-template/MainActivity.java "$PKG_DIR/"
+
+          # 5. Generate & apply Cafe Launcher Icons
+          python3 scripts/generate-icons.py
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density=${pair%%:*}; size=${pair##*:}
+            mkdir -p android/app/src/main/res/mipmap-${density}
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher.png
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
+            cp assets/icons/cafe-fg-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
+          done
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/cafe_icon_bg" />
+            <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cat > android/app/src/main/res/values/cafe_icon_color.xml <<'EOF'
+          <resources><color name="cafe_icon_bg">#E0348A</color></resources>
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename Admin APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk kasirku-cafe-admin.apk
+
+      - name: Upload Admin APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KasirKu-Cafe-Admin-APK
+          path: kasirku-cafe-admin.apk
+
+      - name: Publish Admin APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG_NAME="apk-cafe-admin-latest"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" kasirku-cafe-admin.apk --clobber
+          else
+            gh release create "$TAG_NAME" kasirku-cafe-admin.apk               --title "KasirKu Cafe POS, Kasir & Web Server APK (Latest)"               --notes "APK Kasir & Admin Kafe dengan Server Web Lokal QR Meja (port 8080)."
+          fi

@@ -1,0 +1,83 @@
+name: Build Menu Kafe Customer APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'www_customer/**'
+      - 'capacitor.customer.config.json'
+      - 'package.json'
+      - 'scripts/**'
+      - 'assets/**'
+      - '.github/workflows/build-customer-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-customer-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare Android project for Customer APK
+        run: |
+          cp capacitor.customer.config.json capacitor.config.json
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Apply launcher icon
+        run: |
+          python3 -m pip install pillow
+          python3 scripts/generate-icons.py
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density=${pair%%:*}; size=${pair##*:}
+            mkdir -p android/app/src/main/res/mipmap-${density}
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher.png
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
+            cp assets/icons/cafe-fg-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
+          done
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF2'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/cafe_icon_bg" />
+            <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF2
+          echo '<resources><color name="cafe_icon_bg">#E0348A</color></resources>' > android/app/src/main/res/values/cafe_icon_color.xml
+          sed -i 's#<string name="app_name">.*</string>#<string name="app_name">Kafe Nusantara Order</string>#; s#<string name="title_activity_main">.*</string>#<string name="title_activity_main">Kafe Nusantara Order</string>#' android/app/src/main/res/values/strings.xml
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename Customer APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk menu-kafe-customer.apk
+
+      - name: Upload Customer APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Menu-Kafe-Customer-APK
+          path: menu-kafe-customer.apk
