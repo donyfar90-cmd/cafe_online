@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menu Kafe — Customer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f6f4f0; color: #1f2937; }
+    header { background: #1e293b; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    nav a { color: #fde68a; text-decoration: none; margin-left: 12px; font-size: 14px; }
+    .container { max-width: 960px; margin: 16px auto; padding: 0 14px; display: grid; gap: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .price { font-weight: 700; color: #0f766e; margin: 6px 0 10px; }
+    button { background: #0f766e; color: #fff; border: 0; padding: 8px 12px; border-radius: 7px; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #475569; }
+    button.sm { padding: 4px 8px; font-size: 12px; }
+    input { width: 100%; box-sizing: border-box; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #cbd5e1; border-radius: 7px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #fef3c7; color: #92400e; }
+    .badge.Diproses { background: #dbeafe; color: #1e40af; }
+    .badge.Siap { background: #dcfce7; color: #166534; }
+    .badge.Selesai { background: #e2e8f0; color: #1e293b; }
+    .badge.Batal { background: #fee2e2; color: #991b1b; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Web Menu Kafe (Wi-Fi Lokal)</strong> — Customer</div>
+    <nav>
+      <a href="/">Customer</a>
+      <a href="/kasir.html">Kasir</a>
+      <a href="/owner.html">Owner</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <h3>Daftar Menu</h3>
+      <div id="menuList" class="grid"></div>
+    </section>
+
+    <section class="card">
+      <h3>Keranjang Pesanan</h3>
+      <div id="cartList">Belum ada item dipilih.</div>
+      <div style="margin-top:10px; font-weight:700;">Total: <span id="cartTotal">Rp0</span></div>
+      <div style="margin-top:12px;">
+        <input id="customerName" placeholder="Nama Pelanggan (opsional)" />
+        <input id="tableNumber" placeholder="No. Meja / Catatan lokasi (contoh: Meja 04)" />
+        <input id="note" placeholder="Catatan tambahan (contoh: sedikit gula)" />
+        <button id="submitOrderBtn">Kirim Pesanan ke Kasir</button>
+        <span id="orderFeedback" style="margin-left:10px; font-size:13px;"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Status Pesanan Saya (Sinkron Real-Time)</h3>
+      <div id="myOrdersList">Memuat status pesanan...</div>
+    </section>
+  </div>
+
+  <script>
+    const fmt = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    let menuItems = [];
+    let cart = [];
+    let myOrderIds = JSON.parse(localStorage.getItem('cafe_my_orders') || '[]');
+    let allOrders = [];
+
+    function renderMenu() {
+      const el = document.getElementById('menuList');
+      el.innerHTML = menuItems.map((m) => `
+        <div class="card" style="box-shadow:none; border:1px solid #e2e8f0;">
+          <div style="font-size:12px; color:#64748b;">${m.category}</div>
+          <div style="font-weight:700; margin-top:2px;">${m.name}</div>
+          <div class="price">${fmt(m.price)}</div>
+          <button onclick="addToCart('${m.id}')">+ Tambah</button>
+        </div>
+      `).join('');
+    }
+
+    function addToCart(id) {
+      const item = menuItems.find((m) => m.id === id);
+      if (!item) return;
+      const existing = cart.find((c) => c.id === id);
+      if (existing) existing.qty += 1;
+      else cart.push({ ...item, qty: 1 });
+      renderCart();
+    }
+
+    function changeQty(id, delta) {
+      const idx = cart.findIndex((c) => c.id === id);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function renderCart() {
+      const el = document.getElementById('cartList');
+      if (!cart.length) {
+        el.innerHTML = 'Belum ada item dipilih.';
+        document.getElementById('cartTotal').textContent = fmt(0);
+        return;
+      }
+      el.innerHTML = cart.map((c) => `
+        <div class="row">
+          <div>${c.name} (${fmt(c.price)})</div>
+          <div>
+            <button class="secondary sm" onclick="changeQty('${c.id}', -1)">-</button>
+            <strong style="margin:0 6px;">${c.qty}</strong>
+            <button class="sm" onclick="changeQty('${c.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+      const total = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+      document.getElementById('cartTotal').textContent = fmt(total);
+    }
+
+    function renderMyOrders() {
+      const el = document.getElementById('myOrdersList');
+      const mine = allOrders.filter((o) => myOrderIds.includes(o.id));
+      if (!mine.length) {
+        el.innerHTML = 'Belum ada pesanan terkirim dari perangkat ini.';
+        return;
+      }
+      el.innerHTML = mine.map((o) => `
+        <div class="row">
+          <div>
+            <strong>${o.id}</strong> — ${o.customerName} (Meja: ${o.tableNumber})<br/>
+            <small>${o.items.map((i) => `${i.name} x${i.qty}`).join(', ')} • Total: ${fmt(o.total)}</small>
+          </div>
+          <span class="badge ${o.status}">${o.status}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('submitOrderBtn').addEventListener('click', async () => {
+      const feedback = document.getElementById('orderFeedback');
+      if (!cart.length) {
+        feedback.textContent = 'Pilih minimal 1 menu.';
+        return;
+      }
+      const payload = {
+        customerName: document.getElementById('customerName').value,
+        tableNumber: document.getElementById('tableNumber').value,
+        note: document.getElementById('note').value,
+        items: cart
+      };
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        feedback.textContent = data.error || 'Gagal mengirim pesanan.';
+        return;
+      }
+      myOrderIds.unshift(data.order.id);
+      localStorage.setItem('cafe_my_orders', JSON.stringify(myOrderIds.slice(0, 30)));
+      cart = [];
+      renderCart();
+      feedback.textContent = `Pesanan ${data.order.id} terkirim ke kasir!`;
+    });
+
+    async function init() {
+      const menuRes = await fetch('/api/menu');
+      const menuData = await menuRes.json();
+      menuItems = menuData.items || [];
+      renderMenu();
+      renderCart();
+
+      const ordersRes = await fetch('/api/orders');
+      const ordersData = await ordersRes.json();
+      allOrders = ordersData.orders || [];
+      renderMyOrders();
+
+      const es = new EventSource('/api/stream');
+      es.addEventListener('init', (ev) => {
+        const d = JSON.parse(ev.data);
+        allOrders = d.orders || [];
+        renderMyOrders();
+      });
+      es.addEventListener('order_created', (ev) => {
+        const d = JSON.parse(ev.data);
+        if (!allOrders.some((x) => x.id === d.order.id)) allOrders.unshift(d.order);
+        renderMyOrders();
+      });
+      es.addEventListener('order_updated', (ev) => {
+        const d = JSON.parse(ev.data);
+        allOrders = allOrders.map((x) => (x.id === d.order.id ? d.order : x));
+        renderMyOrders();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

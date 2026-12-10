@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5c331d">
+  <title>Menu Kafe — Scan & Pesan Langsung</title>
+  <link rel="stylesheet" href="/style.css" onerror="this.href='style.css'">
+</head>
+<body>
+  <header class="hero-header">
+    <div class="hero-inner">
+      <div class="brand-row">
+        <div class="brand-badge" id="custLogoBox">☕</div>
+        <div>
+          <span class="eyebrow" id="custEyebrow">SELF-ORDER MENU KAFE</span>
+          <h1 id="headerShopTitle">Kafe Nusantara</h1>
+          <small id="headerShopAddress" class="header-sub">Fresh Brew & Cozy Space</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="table-pill" id="tableBadge">🪑 Meja 01</span>
+        <button id="openHistoryBtn" class="pill-btn solid" type="button">
+          Status Pesanan <span id="historyCount" class="count-chip">0</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hero-banner">
+      <div>
+        <h2>Pilih menu favorit Anda langsung dari meja, pesanan otomatis masuk ke kasir!</h2>
+        <p id="syncStatusText">Terhubung ke server kasir kafe. Pesanan akan segera dibuat & diantar ke meja Anda.</p>
+      </div>
+      <div class="promo-tag">
+        <span>PESAN CEPAT</span>
+        <strong>Scan • Pilih • Diantar</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="toolbar" aria-label="Filter dan Pencarian Menu">
+      <div class="categories" id="categoryTabs">
+        <button class="cat-btn active" type="button" data-cat="Semua">Semua Menu</button>
+        <button class="cat-btn" type="button" data-cat="Kopi">☕ Kopi</button>
+        <button class="cat-btn" type="button" data-cat="Non-Kopi">🍵 Non-Kopi</button>
+        <button class="cat-btn" type="button" data-cat="Makanan">🍛 Makanan</button>
+        <button class="cat-btn" type="button" data-cat="Snack">🥐 Snack</button>
+      </div>
+      <input id="searchMenu" class="search-input" type="search" placeholder="Cari kopi, latte, makanan, snack...">
+    </section>
+
+    <section aria-label="Katalog Menu Kafe">
+      <div id="menuGrid" class="menu-grid"></div>
+    </section>
+
+    <section class="order-section" id="orderSection" aria-label="Keranjang Pesanan Meja">
+      <div class="order-card">
+        <div class="section-head">
+          <div>
+            <h3>🧺 Pesanan Meja Anda</h3>
+            <p class="muted">Tambahkan catatan seperti <i>Less Sugar, Extra Ice, Tidak Pedas</i> di tiap menu jika perlu.</p>
+          </div>
+          <button id="clearCartBtn" class="link-danger" type="button">Kosongkan</button>
+        </div>
+
+        <div id="cartList" class="cart-list"></div>
+
+        <div class="form-grid">
+          <label>
+            Nomor Meja *
+            <input id="tableInput" type="text" placeholder="Meja 01" value="Meja 01">
+          </label>
+          <label>
+            Nama Pemesan *
+            <input id="custName" type="text" placeholder="Contoh: Budi">
+          </label>
+          <label>
+            Rencana Pembayaran
+            <select id="payMethodInput">
+              <option value="Tunai di Meja / Kasir">💵 Tunai saat Diantar / di Kasir</option>
+              <option value="QRIS">📱 Scan QRIS</option>
+              <option value="Transfer">🏦 Transfer</option>
+            </select>
+          </label>
+          <label>
+            Catatan Tambahan Meja
+            <input id="custNote" type="text" placeholder="Contoh: Minta sedotan kertas / tisu ekstra">
+          </label>
+        </div>
+
+        <div class="summary-box">
+          <div class="summary-row">
+            <span>Total Item</span>
+            <strong id="totalQtyText">0 item</strong>
+          </div>
+          <div class="summary-row">
+            <span>Meja Pengantaran</span>
+            <strong id="summaryTableText">Meja 01</strong>
+          </div>
+          <div class="summary-row">
+            <span>Total Tagihan</span>
+            <strong id="subtotalText">Rp 0</strong>
+          </div>
+        </div>
+
+        <div class="action-stack">
+          <button id="submitTableOrderBtn" class="btn-primary" type="button">🛎️ Kirim Pesanan ke Kasir Sekarang</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="historySection" class="history-card hidden" aria-label="Status Pesanan Meja">
+      <div class="section-head">
+        <div>
+          <h3>📋 Status Pesanan Anda</h3>
+          <p class="muted">Pantau apakah pesanan sedang dibuat, sedang diantar ke meja, atau sudah selesai.</p>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="refreshStatusBtn" class="pill-btn ghost-dark" type="button">🔄 Segarkan</button>
+          <button id="closeHistoryBtn" class="pill-btn ghost-dark" type="button">Tutup</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" onerror="this.src='app.js'"></script>
+</body>
+</html>

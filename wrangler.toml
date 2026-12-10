@@ -2,15 +2,11 @@ name = "kafe-nusantara-order"
 main = "worker.js"
 compatibility_date = "2024-11-01"
 
-# Web pelanggan disajikan dari folder ini
-[assets]
-directory = "./www_customer"
-binding = "ASSETS"
-run_worker_first = ["/api/*", "/meja/*", "/customer.html"]
+# Halaman pelanggan sudah tertanam di worker.js, tidak perlu folder assets.
 
 # Buat dulu: npx wrangler kv namespace create CAFE  -> salin id ke bawah
 [[kv_namespaces]]
 binding = "CAFE"
 id = "GANTI_DENGAN_ID_KV"
 
-# Token Owner: npx wrangler secret put ADMIN_TOKEN
+# Token Owner (opsional): npx wrangler secret put ADMIN_TOKEN

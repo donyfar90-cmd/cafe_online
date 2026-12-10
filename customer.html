@@ -207,7 +207,7 @@ button{cursor:pointer;border:0;background:none}
   <button class="menuitem" id="setBtn"><span>⚙️</span><span style="color:var(--ink)">Pengaturan Meja &amp; Server</span><span>›</span></button>
   <div class="set" id="setBox" style="display:none">
    <label for="sTable">Nomor meja</label><input id="sTable" inputmode="numeric" placeholder="contoh: 20">
-   <label for="sHost">Alamat server kasir (khusus aplikasi APK)</label><input id="sHost" placeholder="contoh: 192.168.1.10:8080" autocapitalize="off">
+   <label for="sHost">Alamat server kasir (APK / GitHub Pages)</label><input id="sHost" placeholder="192.168.1.10:8080 atau https://nama.workers.dev" autocapitalize="off">
    <button class="cta" id="sSave">Simpan</button>
   </div>
   <button class="menuitem" id="privBtn"><span>🛡️</span><span style="color:var(--ink)">Kebijakan Privasi</span><span>›</span></button>
@@ -253,9 +253,11 @@ let cart=[], cat='Semua', table=ld('kc_table','01'), host=ld('kc_host',''), cur=
  if(!m){const r=location.pathname.match(/\/meja\/([\w-]+)/i);if(r)m=r[1]}
  if(m){table=String(m).replace(/^meja\s*/i,'').trim();sv('kc_table',table)}})();
 
+(function(){const sv0=new URLSearchParams(location.search).get('server');if(sv0){host=sv0;sv('kc_host',host)}})();
 // alamat API: relatif bila dibuka dari server tablet, atau IP tersimpan di APK
-const native=['localhost','127.0.0.1',''].includes(location.hostname)&&location.port!=='8080';
-const api=p=>(native&&host?('http://'+host.replace(/^https?:\/\//,'')):'')+p;
+const native=['localhost','127.0.0.1',''].includes(location.hostname)&&location.port!=='8080'||/\.github\.io$/.test(location.hostname);
+const base=()=>{if(!host)return'';if(/^https?:\/\//i.test(host))return host.replace(/\/+$/,'');return(/^[\d.]+(:\d+)?$/.test(host)||/^(localhost|[\w-]+\.local)/.test(host)?'http://':'https://')+host.replace(/\/+$/,'')};
+const api=p=>(native?base():'')+p;
 const J=(p,o={})=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),3500);return fetch(api(p),{cache:'no-store',signal:c.signal,...o}).finally(()=>clearTimeout(t))};
 
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2800)}
