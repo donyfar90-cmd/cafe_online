@@ -508,6 +508,10 @@
       <label for="inputLanIp">URL Cloudflare Worker atau IP Wi-Fi Kasir</label>
       <input type="text" id="inputLanIp" placeholder="https://kafe-nusantara.akun.workers.dev atau 192.168.1.10:8080" />
     </div>
+    <div class="form-group">
+      <label for="inputAdminToken">Token Owner (ADMIN_TOKEN di Cloudflare, kosongkan bila tidak dipakai)</label>
+      <input type="password" id="inputAdminToken" autocomplete="off" />
+    </div>
     <p style="font-size:12px; color:var(--muted); line-height:1.45;">
       Masukkan URL <b>Cloudflare Worker (https://...)</b> untuk mode online, atau IP Wi-Fi lokal untuk mode LAN. QR di bawah otomatis mengarah ke halaman customer dengan server tersebut:
     </p>
@@ -565,7 +569,23 @@
     emoji: '☕',
     logoData: ''
   };
-  let lanHost = localStorage.getItem('kn_lan_host') || '127.0.0.1:8080';
+  const DEFAULT_SERVER = 'https://cafe-online-mido.kolekmsj.workers.dev';
+  const isLoopback = v => !v || /^(https?:\/\/)?(127\.|localhost|0\.0\.0\.0)/i.test(String(v).trim());
+  let lanHost = localStorage.getItem('kn_lan_host');
+  if (isLoopback(lanHost)) { lanHost = DEFAULT_SERVER; localStorage.setItem('kn_lan_host', lanHost); }
+  let adminToken = localStorage.getItem('kn_admin_token') || '';
+
+  // Sertakan token Owner otomatis ke server (Cloudflare Worker)
+  const _fetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    try {
+      const u = typeof input === 'string' ? input : input.url;
+      if (adminToken && u.startsWith(normalizeServerUrl(lanHost))) {
+        init = { ...init, headers: { ...(init.headers || {}), Authorization: 'Bearer ' + adminToken } };
+      }
+    } catch (e) {}
+    return _fetch(input, init);
+  };
   let posCart = [];
   let lastReceiptText = '';
   let connectedCustomers = new Set();
@@ -586,7 +606,7 @@
 
   function normalizeServerUrl(val) {
     const raw = String(val || '').trim().replace(/\/+$/, '');
-    if (!raw) return 'http://127.0.0.1:8080';
+    if (!raw || isLoopback(raw)) return DEFAULT_SERVER;
     if (/^https?:\/\//i.test(raw)) return raw;
     // Domain publik / workers.dev gunakan https://, IP lokal gunakan http://
     const isIpOrLocal = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(raw) || /:\d+$/.test(raw);
@@ -594,25 +614,13 @@
   }
 
   function getServerBaseUrl() {
-    if (lanHost && lanHost !== '127.0.0.1:8080') {
-      return normalizeServerUrl(lanHost);
-    }
-    if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
-      return window.location.origin;
-    }
     return normalizeServerUrl(lanHost);
   }
 
   function getCustomerPageBase() {
     // Jika dibuka di GitHub Pages / web hosting, arahkan ke customer.html di folder yang sama; jika di server LAN, arahkan ke server LAN
-    const srv = getServerBaseUrl();
-    if (window.location.protocol.startsWith('http') && window.location.pathname.includes('/')) {
-      const dir = window.location.href.split('?')[0].replace(/\/[^/]*$/, '');
-      if (window.location.hostname.endsWith('.github.io') || srv.includes('.workers.dev')) {
-        return `${dir}/customer.html`;
-      }
-    }
-    return `${srv}/customer.html`;
+    // Worker Cloudflare dan server LAN sama-sama menyajikan /customer.html
+    return `${getServerBaseUrl()}/customer.html`;
   }
 
   function saveAllLocal() {
@@ -623,6 +631,22 @@
     if (bc) {
       bc.postMessage({ type: 'STATE_UPDATE', brand, menuList, orders });
     }
+    pushStateToServer();
+  }
+
+  let _pushTimer = null;
+  function pushStateToServer() {
+    clearTimeout(_pushTimer);
+    _pushTimer = setTimeout(async () => {
+      try {
+        const r = await fetch(`${getServerBaseUrl()}/api/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ brand, menuList })
+        });
+        if (r.status === 401) showToast('Token Owner salah / belum diisi (Atur Server)');
+      } catch (e) {}
+    }, 600);
   }
 
   function renderBrand() {
@@ -1050,6 +1074,7 @@
   // IP & QR Modal
   document.getElementById('btnOpenIpModal').addEventListener('click', () => {
     document.getElementById('inputLanIp').value = lanHost;
+    document.getElementById('inputAdminToken').value = adminToken;
     renderTableQrCards();
     document.getElementById('modalIpQr').classList.add('open');
   });
@@ -1063,6 +1088,9 @@
     if (!raw) return;
     lanHost = normalizeServerUrl(raw);
     localStorage.setItem('kn_lan_host', lanHost);
+    adminToken = document.getElementById('inputAdminToken').value.trim();
+    localStorage.setItem('kn_admin_token', adminToken);
+    pushStateToServer();
     renderBrand();
     const custBase = getCustomerPageBase();
     const link = `${custBase}?meja=Meja%2001&server=${encodeURIComponent(lanHost)}`;

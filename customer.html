@@ -246,7 +246,7 @@ const FALLBACK=[
  {id:'cf-6',name:'Air Mineral',price:5000,category:'Non-Kopi',icon:'💧',desc:'Air mineral botol.'}];
 let shop=ld('kc_shop',{name:'Kafe Nusantara',tagline:'Fresh brew & cozy space',address:'Kafe Nusantara',emoji:'☕'});
 let menus=ld('kc_menus',FALLBACK), orders=ld('kc_orders',[]), pending=ld('kc_pending',[]);
-let cart=[], cat='Semua', table=ld('kc_table','01'), host=ld('kc_host',''), cur=null, payTimer=null, online=false, draft=null;
+let cart=[], cat='Semua', table=ld('kc_table','01'), host=ld('kc_host','https://cafe-online-mido.kolekmsj.workers.dev'), cur=null, payTimer=null, online=false, draft=null;
 
 // meja dari URL (?meja=Meja%2020 atau /meja/20)
 (function(){const p=new URLSearchParams(location.search);let m=p.get('meja')||p.get('table');
