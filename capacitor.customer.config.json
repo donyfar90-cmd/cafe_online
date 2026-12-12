@@ -1,0 +1,10 @@
+{
+  "appId": "com.kasirku.cafe.menu",
+  "appName": "Kafe Nusantara Order",
+  "webDir": "www_customer",
+  "bundledWebRuntime": false,
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  }
+}

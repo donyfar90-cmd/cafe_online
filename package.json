@@ -1,0 +1,16 @@
+{
+  "name": "kasirku-cafe-pos",
+  "version": "2.0.0",
+  "private": true,
+  "description": "POS Kafe, Pengaturan Logo & Nama Kafe, QR Meja Web Lokal & Kasir Admin",
+  "scripts": {
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "6.2.0",
+    "@capacitor/android": "6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.0"
+  }
+}

@@ -180,6 +180,7 @@ button{cursor:pointer;border:0;background:none}
     <div class="qrbox"><i class="corner c1"></i><i class="corner c2"></i><img id="qrimg" alt="Kode QRIS"><div id="qrfb" style="display:none;padding:14px;font-size:13px;color:var(--mut)">QR belum bisa dimuat. Gunakan “Bayar di Kasir”.</div></div>
     <div class="ptotal">Total Pembayaran<b id="pTot">Rp0</b></div>
     <div class="codebox" id="pCode"></div>
+    <div id="qrisNote" style="display:none;margin-top:10px;font-size:13px;color:var(--mut)">Masukkan nominal sesuai Total Pembayaran di atas.</div>
    </div>
    <button class="pill" id="howBtn" style="background:#fff;margin-top:14px">Cara Bayar ▾</button>
    <div class="how" id="how"><ol><li>Buka aplikasi bank / e-wallet apa pun yang mendukung QRIS.</li><li>Pindai kode di atas, cek nominal, lalu bayar.</li><li>Tekan “Saya Sudah Bayar”. Kasir akan memverifikasi, lalu ambil pesanan di counter.</li></ol></div>
@@ -274,7 +275,8 @@ const groupsOf=m=>m.options||OPT[kind(m)]||[];
 function brand(){$('hName').textContent=shop.name||'Kafe Nusantara';$('hTag').textContent=shop.tagline||'';
  $('hInfo').textContent=shop.name+(shop.address&&shop.address!==shop.name?' – '+shop.address:'');$('payShop').textContent=shop.name;
  $('tbar').textContent='Meja '+table;$('tCard').textContent='Nomor Meja: '+table;document.title=(shop.name||'Kafe')+' Order'}
-const pic=m=>m.image?`<img src="${esc(m.image)}" alt="">`:esc(m.icon||'☕');
+const imgUrl=u=>/^\/(?!\/)/.test(u||'')?api(u):u;
+const pic=m=>m.image?`<img src="${esc(imgUrl(m.image))}" alt="" loading="lazy">`:esc(m.icon||'☕');
 const avail=()=>menus.filter(m=>m.available!==false);
 const qtyOf=id=>cart.filter(c=>c.id===id).reduce((s,c)=>s+c.qty,0);
 
@@ -346,8 +348,8 @@ $('toPay').onclick=()=>cart.length&&go('pay');
 function startPay(){cur={id:Date.now().toString()};cur.code='CF-'+cur.id.slice(-5);
  $('pTot').textContent=rp(tot());$('pCode').textContent='Kode pesanan: '+cur.code;
  const img=$('qrimg');$('qrfb').style.display='none';img.style.display='block';
- img.onerror=()=>{img.style.display='none';$('qrfb').style.display='block'};
- img.src=shop.qris||api('/api/qr?text='+encodeURIComponent('QRIS|'+(shop.name||'Kafe')+'|'+cur.code+'|'+tot()));
+ $('qrisNote').style.display=shop.qris?'block':'none';img.onerror=()=>{img.style.display='none';$('qrfb').style.display='block'};
+ img.src=shop.qris?imgUrl(shop.qris):api('/api/qr?text='+encodeURIComponent('QRIS|'+(shop.name||'Kafe')+'|'+cur.code+'|'+tot()));
  let left=600;clearInterval(payTimer);const tick=()=>{$('timer').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
   if(left--<=0){clearInterval(payTimer);toast('Waktu habis, silakan ulangi pembayaran');go('order')}};tick();payTimer=setInterval(tick,1000)}
 $('howBtn').onclick=()=>$('how').classList.toggle('on');

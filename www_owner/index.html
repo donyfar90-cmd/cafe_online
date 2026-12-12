@@ -1135,6 +1135,136 @@
     };
   }
 
+
+  // ================= TAMBAHAN: Gambar Menu & QRIS =================
+  (function imageAndQrisAddon() {
+    function readFile(file) {
+      return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(file); });
+    }
+    function loadImg(src) {
+      return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    }
+    // Perkecil gambar supaya ringan: menu = JPEG, QRIS = PNG tajam (tanpa blur berlebih)
+    async function shrink(file, { maxSide, type, quality }) {
+      const raw = await readFile(file);
+      const img = await loadImg(raw);
+      const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      if (k === 1 && type === 'image/png' && /^data:image\/(png|jpeg)/.test(raw) && raw.length < 700000) return raw;
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL(type, quality);
+    }
+    const shrinkMenu = f => shrink(f, { maxSide: 640, type: 'image/jpeg', quality: 0.8 });
+    const shrinkQris = f => shrink(f, { maxSide: 900, type: 'image/png' });
+
+    // --- 1) Gambar tiap menu (tombol di daftar Kelola Menu) ---
+    const listEl = document.getElementById('manageMenuList');
+    let busy = false;
+    function augmentMenuRows() {
+      if (busy) return; busy = true;
+      listEl.querySelectorAll('.menu-manage-item').forEach(row => {
+        if (row.querySelector('.mm-img')) return;
+        const del = row.querySelector('[data-del-menu]'); if (!del) return;
+        const id = del.getAttribute('data-del-menu');
+        const m = menuList.find(x => x.id === id); if (!m) return;
+        const thumb = document.createElement('div');
+        thumb.className = 'mm-img';
+        thumb.style.cssText = 'width:52px;height:52px;border-radius:10px;overflow:hidden;flex:none;display:grid;place-items:center;background:#f3ecef;font-size:26px;margin-right:10px';
+        thumb.innerHTML = m.image ? `<img src="${m.image}" alt="" style="width:100%;height:100%;object-fit:cover">` : (m.icon || '☕');
+        const info = row.firstElementChild;
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap';
+        bar.innerHTML = `<button type="button" class="btn-outline" data-img-set="${id}">🖼️ ${m.image ? 'Ganti' : 'Pilih'} Gambar</button>` +
+          (m.image ? `<button type="button" class="btn-danger-soft" data-img-del="${id}">Hapus Gambar</button>` : '') +
+          `<input type="file" accept="image/*" data-img-file="${id}" style="display:none">`;
+        if (info) info.appendChild(bar);
+        row.insertBefore(thumb, row.firstChild);
+        row.style.alignItems = 'center';
+      });
+      busy = false;
+    }
+    new MutationObserver(augmentMenuRows).observe(listEl, { childList: true });
+    listEl.addEventListener('click', e => {
+      const set = e.target.closest('[data-img-set]');
+      if (set) { listEl.querySelector(`[data-img-file="${set.dataset.imgSet}"]`).click(); return; }
+      const del = e.target.closest('[data-img-del]');
+      if (del) {
+        const m = menuList.find(x => x.id === del.dataset.imgDel);
+        if (m) { delete m.image; saveAllLocal(); renderManageMenu(); showToast('Gambar menu dihapus'); }
+      }
+    });
+    listEl.addEventListener('change', async e => {
+      const inp = e.target.closest('[data-img-file]'); if (!inp || !inp.files[0]) return;
+      const m = menuList.find(x => x.id === inp.dataset.imgFile); if (!m) return;
+      try {
+        m.image = await shrinkMenu(inp.files[0]);
+        saveAllLocal(); renderManageMenu(); showToast('Gambar menu disimpan');
+      } catch (err) { showToast('Gambar tidak bisa dibaca, coba file lain'); }
+    });
+    augmentMenuRows();
+
+    // --- 1b) Pilih gambar saat menambah menu baru ---
+    const addBtn = document.getElementById('btnAddMenu');
+    let pendingImg = '';
+    addBtn.insertAdjacentHTML('beforebegin',
+      `<div class="form-group"><label for="newMenuImage">Gambar Menu (Opsional)</label><input type="file" id="newMenuImage" accept="image/*" /></div>`);
+    const newImg = document.getElementById('newMenuImage');
+    newImg.addEventListener('change', async () => {
+      pendingImg = '';
+      if (!newImg.files[0]) return;
+      try { pendingImg = await shrinkMenu(newImg.files[0]); } catch (e) { showToast('Gambar tidak bisa dibaca'); }
+    });
+    let lenBefore = 0;
+    addBtn.addEventListener('click', () => { lenBefore = menuList.length; }, true);
+    addBtn.addEventListener('click', () => {
+      if (pendingImg && menuList.length > lenBefore) {
+        menuList[menuList.length - 1].image = pendingImg;
+        pendingImg = ''; newImg.value = '';
+        saveAllLocal(); renderManageMenu();
+      }
+    });
+
+    // --- 2) Pengaturan pembayaran QRIS ---
+    const brandCard = document.querySelector('#tabBrand .panel-card');
+    brandCard.insertAdjacentHTML('afterend', `
+      <div class="panel-card" id="qrisCard">
+        <h2 class="panel-title">💳 Pengaturan Pembayaran QRIS</h2>
+        <p class="panel-desc">Upload gambar QRIS toko Anda (dari bank/e-wallet). QRIS ini yang ditampilkan ke pelanggan saat memilih bayar QRIS. Pelanggan memasukkan nominal sesuai total yang tampil.</p>
+        <div id="qrisPreview" style="width:200px;height:200px;border:1px dashed var(--border);border-radius:14px;display:grid;place-items:center;margin:0 auto 12px;overflow:hidden;text-align:center;color:var(--muted);font-size:13px;padding:6px">Belum ada QRIS</div>
+        <div class="form-group"><label for="qrisFile">Gambar QRIS (PNG/JPG)</label><input type="file" id="qrisFile" accept="image/*" /></div>
+        <div id="qrisStatus" style="font-size:12.5px;margin-bottom:10px;color:var(--muted)"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn-primary" id="btnSaveQris">Simpan QRIS</button>
+          <button type="button" class="btn-danger-soft" id="btnDelQris">Hapus QRIS</button>
+        </div>
+      </div>`);
+    const prev = document.getElementById('qrisPreview'), stat = document.getElementById('qrisStatus');
+    let pendingQris = '';
+    function showQris() {
+      const src = pendingQris || brand.qris;
+      prev.innerHTML = src ? `<img src="${src}" alt="QRIS" style="width:100%;height:100%;object-fit:contain">` : 'Belum ada QRIS';
+      stat.textContent = pendingQris ? '⚠️ Belum disimpan, tekan "Simpan QRIS".' : (brand.qris ? '✅ QRIS aktif dan tampil di web pelanggan.' : 'QRIS belum diatur, pelanggan hanya melihat kode sementara. Disarankan upload QRIS toko.');
+    }
+    document.getElementById('qrisFile').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { pendingQris = await shrinkQris(f); showQris(); } catch (err) { showToast('Gambar QRIS tidak bisa dibaca'); }
+    });
+    document.getElementById('btnSaveQris').addEventListener('click', () => {
+      if (!pendingQris) { showToast('Pilih gambar QRIS dulu'); return; }
+      brand.qris = pendingQris; pendingQris = '';
+      document.getElementById('qrisFile').value = '';
+      saveAllLocal(); showQris(); showToast('QRIS disimpan');
+    });
+    document.getElementById('btnDelQris').addEventListener('click', () => {
+      pendingQris = ''; delete brand.qris; document.getElementById('qrisFile').value = '';
+      saveAllLocal(); showQris(); showToast('QRIS dihapus');
+    });
+    showQris();
+  })();
+
   // Initial render & auto sync
   renderBrand();
   renderPos();
